@@ -1,4 +1,4 @@
-const APP_VERSION='2026-11-30.1';
+const APP_VERSION='2026-11-30.2';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -1087,7 +1087,7 @@ async function boot(){
   $('#btnLogout').onclick=async()=>{ await flush(); await sb.auth.signOut(); location.reload(); };
   sb.auth.onAuthStateChange(async(ev,session)=>{ if(session&&!currentUser){ currentUser=session.user; await start(); } });
   const {data:{session}}=await sb.auth.getSession();
-  if(session){ currentUser=session.user; await start(); }
+  if(session&&!currentUser){ currentUser=session.user; await start(); }
 }
 async function loadRole(){
   try{ const {data,error}=await sb.from('organigram_roles').select('role').eq('email',(currentUser.email||'').toLowerCase()).maybeSingle(); if(error) throw error;
@@ -1098,7 +1098,8 @@ async function loadRole(){
   if(ROLE.name==='personalista'&&isKraj()) setWorkspace('cr');
   $('#userMail').textContent=currentUser.email+(ROLE.name==='it'?' · IT':ROLE.name==='personalista'?' · Personální':'');
 }
-async function start(){
+let started=false;
+async function start(){ if(started) return; started=true;
   $('#userMail').textContent=currentUser.email; $('#btnUndo').onclick=undo; $('#btnRedo').onclick=redo;
   await loadRole(); if(ROLE.redirect) return;
   try{ await loadRemote(); }catch(e){ $('#authMsg').className='msg err'; $('#authMsg').textContent='Načtení dat selhalo: '+(e.message||e)+' (zkontrolujte tabulky a RLS)'; return; }

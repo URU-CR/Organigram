@@ -1,6 +1,6 @@
 // TOM ÚRÚ ČR – cílový provozní model úřadu od 1. 1. 2027.
 // Samostatná aplikace: model v organigram_state.id='tom-cr'; organigram ÚRÚ ČR ('main') se jen čte (živě).
-const APP_VERSION='2026-11-16.1';
+const APP_VERSION='2026-11-30.2';
 const APP_ID='tom-cr', STATE_ID='tom-cr', ORG_ID='main', LS_KEY='uru-tom-cr-v1';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -751,9 +751,10 @@ async function boot(){
   ['#authMail','#authPass'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter') $('#authBtn').click(); }));
   $('#btnLogout').onclick=async()=>{ await flush(); await sb.auth.signOut(); location.reload(); };
   sb.auth.onAuthStateChange(async(ev,session)=>{ if(session&&!currentUser){ currentUser=session.user; await start(); } });
-  const {data:{session}}=await sb.auth.getSession(); if(session){ currentUser=session.user; await start(); }
+  const {data:{session}}=await sb.auth.getSession(); if(session&&!currentUser){ currentUser=session.user; await start(); }
 }
-async function start(){
+let started=false;
+async function start(){ if(started) return; started=true;
   try{ const {data}=await sb.from('organigram_roles').select('role').eq('email',(currentUser.email||'').toLowerCase()).maybeSingle(); ROLE.name=(data&&data.role)||'admin'; if(ROLE.name==='kraj'){ location.replace('../kraje/'); return; } }catch(e){ ROLE.name='admin'; }
   ROLE.org=ROLE.name==='admin'; document.body.classList.toggle('role-ro',!ROLE.org);
   $('#userMail').textContent=currentUser.email+(ROLE.org?'':' · jen čtení');
