@@ -58,6 +58,10 @@ přejmenovat, Ext. ID OJ) jdou dělat přímo v aplikaci.
 Verze 5 (20. 10. 2026) = schválená systemizace od 1. 1. 2027: organigram + migrační data ISoSS
 (404 míst, 361 služebních, 43 pracovních).
 
+Verze 6 (30. 11. 2026) = schválená systemizace (ISoSS návrh 0000029985): beze změny útvarů, počtů míst,
+platových tříd a úvazků; oficiální názvy pěti útvarů, obory služby podle NV č. 199/2026 Sb. (166 Stavební řád
+místo 141), doplněné vedlejší kódy činností. Útvary i místa se při převodu párují podle Ext. ID.
+
 ## Krajské ÚRÚ – varianta Vysočina 2
 V aplikaci Krajské ÚRÚ vedle původního návrhu Kraje Vysočina vzniká (jednou, při prvním načtení verze 2026-11-16.1)
 samostatný organigram **Kraj Vysočina 2** podle podkladu kolegyň z KÚ Středočeského kraje a Kraje Vysočina

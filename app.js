@@ -1,4 +1,4 @@
-const APP_VERSION='2026-11-26.1';
+const APP_VERSION='2026-11-30.1';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -173,10 +173,10 @@ function unitPath(u){ const m=Object.fromEntries(allUnitsBoth().map(x=>[x.id,x])
 
 
 // ---------- structure versioning / migration ----------
-const STRUCTURE_VERSION = 5; // 5 = schválená systemizace od 1. 1. 2027 (organigram + migrační data ISoSS, Ext. ID OJ)
-const STRUCTURE_LABEL = 'schválenou systemizaci od 1. 1. 2027';
+const STRUCTURE_VERSION = 6; // 5 = systemizace z migračních dat ISoSS; 6 = schválená systemizace (ISoSS návrh 0000029985, 30. 11. 2026): oficiální názvy útvarů, obory služby dle NV 199/2026 Sb.
+const STRUCTURE_LABEL = 'schválenou systemizaci od 1. 1. 2027 (verze z 30. 11. 2026)';
 const RENAMES = {
-  'Odbor stavebně správní':'Odbor odvolací a přezkumné agendy I','Odbor odvolací a přezkumné agendy':'Odbor odvolací a přezkumné agendy I',
+  'Odbor stavebně správní':'Odbor odvolací a přezkumné agendy','Odbor odvolací a přezkumné agendy I':'Odbor odvolací a přezkumné agendy',
   'Oddělení územně a stavebně správní I':'Oddělení odvolací a přezkumné agendy I','Oddělení územně a stavebně správní II':'Oddělení odvolací a přezkumné agendy II','Oddělení územně a stavebně správní III':'Oddělení odvolací a přezkumné agendy III',
   'Místopředseda – sekce legislativní, metodická a ochrany veřejných zájmů':'Vrchní ředitel sekce – sekce metodická, legislativní a ochrany veřejných zájmů',
   'Místopředseda – sekce vyhrazených staveb':'Vrchní ředitel sekce – sekce vyhrazených staveb',
@@ -185,7 +185,9 @@ const RENAMES = {
   'Oddělení koncepční a metodické':'Samostatné oddělení koncepční a metodické',
   'Odbor legislativní a právní':'Odbor legislativní','Oddělení legislativní':'Oddělení národní legislativy','Oddělení právní (zastupování před soudy)':'Samostatné oddělení právní',
   'Oddělení staveb pro bydlení ???Plzeň/ČB':'Oddělení staveb pro bydlení Plzeň/ČB','Samostatné oddělení odvolacích řízení - dopravní stavby':'Samostatné oddělení odvolacích řízení – dopravní stavby','Samostatné oddělení odvolacích řízení - energetické stavby':'Samostatné oddělení odvolacích řízení – energetické stavby',
-  'Oddělení vyvlastnění a právních činností Čechy I':'Oddělení vyvlastnění a právních činností Čechy','Samostatné oddělení koncepční a metodické':'Oddělení koncepční a metodické'};
+  'Samostatné oddělení koncepční a metodické':'Oddělení koncepční a metodické',
+  'Oddělení staveb pozemních komunikací I.':'Samostatné oddělení staveb pozemních komunikací I','Oddělení staveb pozemních komunikací II.':'Samostatné oddělení staveb pozemních komunikací II',
+  'Oddělení vyvlastnění a právních činností Čechy':'Samostatné oddělení vyvlastnění a právních činností Čechy I','Oddělení vyvlastnění a právních činností Čechy I':'Samostatné oddělení vyvlastnění a právních činností Čechy I','Oddělení vyvlastnění a právních činností Morava':'Samostatné oddělení vyvlastnění a právních činností Morava'};
 function reconcilePositions(oldPos,tplPos,newId){
   const out=[...oldPos]; const kinds=['head','asst','ref'];
   kinds.forEach(k=>{ const target=tplPos.filter(p=>p.kind===k).length; let cur=out.filter(p=>p.kind===k).length;
@@ -197,26 +199,34 @@ function migrateStructure(st){
   st.units.forEach(u=>u.positions.forEach(p=>{ if(!Array.isArray(p.persons)){ const d=Object.getOwnPropertyDescriptor(p,'person'); p.persons=(d&&!d.get&&d.value)?[d.value]:[]; if(d&&!d.get) delete p.person; } }));
   if((st.structureVersion||1)>=STRUCTURE_VERSION) return null;
   const tplNames=new Set(STRUCTURE.map(t=>t.name)); const oldByName={}; st.units.forEach(u=>{ const k=tplNames.has(u.name)?u.name:(RENAMES[u.name]||u.name); if(!oldByName[k]||tplNames.has(u.name)) oldByName[k]=u; });
+  // útvar se páruje přednostně podle Ext. ID OJ, pak podle id a nakonec podle názvu
+  const oldByExt={}, oldById={}; st.units.forEach(u=>{ if(u.extId) oldByExt[u.extId]=u; oldById[u.id]=u; });
+  const findOld=tpl=>(tpl.extId&&oldByExt[tpl.extId])||(oldById[tpl.id]&&(!oldById[tpl.id].extId||!tpl.extId||oldById[tpl.id].extId===tpl.extId)?oldById[tpl.id]:null)||oldByName[tpl.name];
   let n=1, extra=0; const usedOld=new Set(); const newUnits=STRUCTURE.map(tpl=>{
-    const old=oldByName[tpl.name];
+    const old=findOld(tpl);
     if(old){ usedOld.add(old); const pos=reconcilePositions(old.positions,tpl.positions,()=>'p'+Date.now().toString(36)+(n++)); extra+=applySysTpl(pos,tpl.positions,st); return {...tpl, loc:old.loc||tpl.loc||guessUnitLoc(tpl.name), positions:pos}; }
     return {...tpl, loc:tpl.loc||guessUnitLoc(tpl.name), positions:tpl.positions.map(p=>({id:'p'+Date.now().toString(36)+(n++), ...p, person:null}))};
   });
   const removed=st.units.filter(u=>!usedOld.has(u)); const freed=[];
   removed.forEach(u=>u.positions.forEach(p=>(p.persons||[]).forEach(id=>{ if(st.people[id]) freed.push(st.people[id].name); })));
-  const added=STRUCTURE.filter(t=>!oldByName[t.name]).map(t=>t.name);
-  const renamed=st.units.filter(u=>!tplNames.has(u.name)&&RENAMES[u.name]&&usedOld.has(u)).map(u=>u.name+' → '+RENAMES[u.name]);
+  const added=STRUCTURE.filter(t=>!findOld(t)).map(t=>t.name);
+  const tplOf=new Map(); STRUCTURE.forEach(t=>{ const o=findOld(t); if(o) tplOf.set(o,t); });
+  const renamed=st.units.filter(u=>usedOld.has(u)&&tplOf.get(u)&&tplOf.get(u).name!==u.name).map(u=>u.name+' → '+tplOf.get(u).name);
   const oldTotal=st.units.reduce((a,u)=>a+u.positions.length,0);
   st.units=newUnits; st.collapsed={}; st.structureVersion=STRUCTURE_VERSION;
   const newTotal=newUnits.reduce((a,u)=>a+u.positions.length,0);
   return {removed:removed.map(u=>u.name),added,renamed,freed,oldTotal,newTotal,extra};
 }
 // parametry systemizace z šablony (migrační data ISoSS) na místa útvaru; obsazená místa dostanou přednostně místo se stejnou platovou třídou jako osoba
+// obory státní služby (NV č. 1/2019 Sb. ve znění NV č. 199/2026 Sb., účinné od 31. 10. 2026); v ISoSS se kódují jako 100 + číslo oboru (166 = Stavební řád)
+const OBORY={1:'Finance',2:'Daně, poplatky a jiná obdobná peněžitá plnění a hazardní hry',3:'Audit',4:'Hospodaření s majetkem státu a jeho privatizace',5:'Finanční a ekonomická spolupráce se zahraničím',6:'Finanční trh',7:'Ekonomická ochrana státu',8:'Zahraniční vztahy a služba',9:'Školství, mládež a tělovýchova',10:'Výzkum, vývoj a inovace',11:'Kultura, církve a náboženské společnosti',12:'Média, audiovize a regulace vysílání',13:'Nepojistné sociální dávkové systémy',14:'Sociální služby, sociální práce, sociálně-právní ochrana dětí a rodinná politika',15:'Sociální pojištění',17:'Zaměstnanost',18:'Pracovněprávní vztahy',19:'Platy, mzdy a jiné odměny za práci',20:'Bezpečnost práce',21:'Zdravotnictví a ochrana zdraví',22:'Legislativa',23:'Lidská práva',24:'Vnitřní bezpečnost státu a krizové řízení',26:'Systém veřejné správy a všeobecná vnitřní správa',27:'Archivnictví a spisová služba',28:'Informační a komunikační technologie',29:'Energetika',30:'Hornictví, geologie, podzemní stavitelství, výbušniny a surovinová politika',31:'Průmysl',32:'Stavebnictví',33:'Obchod, licence a mezinárodní ekonomické vztahy',34:'Podnikání a živnosti',35:'Ochrana spotřebitele a trhu',36:'Elektronické komunikace a poštovní služby',37:'Veřejné investování a zadávání veřejných zakázek',38:'Společné evropské politiky podpory a pomoci a evropské fondy',41:'Územní plánování',42:'Zemědělství a rostlinolékařská péče',43:'Lesní hospodářství, myslivost, rybářství a včelařství',44:'Vodní hospodářství',45:'Potravinářství',46:'Veterinární péče',47:'Pozemková správa a krajinotvorba',48:'Financování, řízení a sledování Společné zemědělské politiky',49:'Obrana',50:'Hospodářská opatření pro krizové stavy a správa státních hmotných rezerv',51:'Doprava',52:'Ochrana přírody a krajiny',53:'Technická ochrana životního prostředí',54:'Státní statistická služba',55:'Zeměměřictví a katastr nemovitostí',56:'Ochrana průmyslového vlastnictví, autorských práv a práv souvisejících',57:'Ochrana hospodářské soutěže a dozor nad zadáváním veřejných zakázek',58:'Jaderná bezpečnost, radiační ochrana a správa ve věcech chemických a biologických zbraní',59:'Ochrana utajovaných informací',60:'Ochrana osobních údajů',62:'Evropská politika vlády',63:'Organizační věci a právní poměry státních zaměstnanců',64:'Bydlení, regionální rozvoj a cestovní ruch',65:'Právní činnost',66:'Stavební řád'};
+function oborNames(v){ return String(v||'').split(/[,;\s]+/).filter(Boolean).map(c=>{ let n=+c; if(n>=100) n-=100; return c+' = '+(OBORY[n]||'?'); }).join('\n'); }
 const SYS_KEYS=['extId','typ','fte','cls','obor','kod','kody','stup','utaj','sniz'];
 function applySysTpl(pos,tplPos,st){ let extra=0;
   ['head','asst','ref'].forEach(k=>{ const P=pos.filter(p=>p.kind===k), T=tplPos.filter(p=>p.kind===k).slice(), done=new Set();
     const take=(p,t)=>{ SYS_KEYS.forEach(f=>{ if(t&&t[f]!==undefined) p[f]=t[f]; else delete p[f]; }); if(!t){ p.mimoSys=true; extra++; } else delete p.mimoSys; done.add(p); };
-    P.filter(p=>(p.persons||[]).length).forEach(p=>{ const h=st.people&&st.people[p.persons[0]]; const pc=h?personCls(h):null; const i=pc===null?-1:T.findIndex(t=>t.cls===pc); if(i>=0) take(p,T.splice(i,1)[0]); });
+    P.forEach(p=>{ if(!p.extId) return; const i=T.findIndex(t=>t.extId===p.extId); if(i>=0) take(p,T.splice(i,1)[0]); }); // stejné místo (Ext. ID) zůstává
+    P.filter(p=>!done.has(p)&&(p.persons||[]).length).forEach(p=>{ const h=st.people&&st.people[p.persons[0]]; const pc=h?personCls(h):null; const i=pc===null?-1:T.findIndex(t=>t.cls===pc); if(i>=0) take(p,T.splice(i,1)[0]); });
     P.filter(p=>!done.has(p)&&(p.persons||[]).length).forEach(p=>take(p,T.shift()));
     P.filter(p=>!done.has(p)).forEach(p=>take(p,T.shift())); });
   return extra; }
@@ -930,7 +940,7 @@ function renderSys(){
       <td><select><option value="sluz" ${S.typ==='sluz'?'selected':''}>služ.</option><option value="prac" ${S.typ==='prac'?'selected':''}>prac.</option></select></td>
       <td><input type="text" value="${esc(S.ozn)}" title="${esc(r.p.label)} · ${r.p.cat==='nad'?'nadpožadavek':'delimitace'}"></td>
       <td><input type="number" step="0.1" min="0" max="1" value="${S.fte}"></td>
-      <td><input type="text" value="${esc(S.obor)}" placeholder="např. 41, 63" style="width:90px"></td>
+      <td><input type="text" value="${esc(S.obor)}" placeholder="např. 166, 141" style="width:90px" title="${esc(oborNames(S.obor))}"></td>
       <td><input type="text" value="${esc(S.kod)}" placeholder="2.37.14.01" style="width:100px" title="${esc((r.p.kody||[]).join(' | ')||S.kod)}"></td>
       <td><input type="text" value="${esc(S.odb)}" style="width:110px"></td>
       <td class="cls"><input type="number" min="1" max="16" value="${S.cls}"></td>
@@ -1113,7 +1123,7 @@ const HELP=[
   ['🌳','Strom','Základní pohled: sekce → odbory → oddělení → útvary s jednotlivými místy a lidmi. Skupiny lze sbalovat a rozbalovat.'],
   ['🗺️','Diagram','Grafický organigram vybraného útvaru. Kořen vyberete v rozbalovací nabídce, velikost posuvníkem <b>Zvětšení</b>.'],
   ['📍','Lokality','Rozdělení lidí podle pracovišť. Osobu přetažením přesunete do jiné lokality.'],
-  ['📊','Systemizace','Systemizace služebních a pracovních míst podle formuláře MV. Od verze 2026-10-20 odpovídá <b>schválené systemizaci od 1. 1. 2027</b> (404 míst: 361 služebních, 43 pracovních) – místa mají z migračních dat ISoSS <b>Ext. ID místa</b>, typ, úvazek, platovou třídu, obor služby, kód činností a stupeň řízení. Místo obsazené nad rámec systemizace je označeno „mimo systemizaci“.'],
+  ['📊','Systemizace','Systemizace služebních a pracovních míst podle formuláře MV. Odpovídá <b>schválené systemizaci od 1. 1. 2027</b> (ISoSS návrh 0000029985 z 30. 11. 2026; 404 míst: 361 služebních, 43 pracovních) – místa mají <b>Ext. ID místa</b>, typ, úvazek, platovou třídu, obor služby, kód činností a stupeň řízení. Obory služby jsou podle NV č. 199/2026 Sb. (např. 166 = Stavební řád, 141 = Územní plánování; název oboru ukáže najetí myší na pole). Místo obsazené nad rámec systemizace je označeno „mimo systemizaci“.'],
   ['🔑','Změnit heslo','Tlačítkem <b>Změnit heslo</b> vedle „Odhlásit“ si nastavíte vlastní heslo (např. místo počátečního hesla od správce); pak se přihlásíte e-mailem a heslem.'],
   ['🔒','Omezený přístup','Uživatel s rolí <b>kraj</b> (v tabulce organigram_roles s vyplněným rozsahem <code>scope</code>) vidí jen svůj sdílený krajský organigram (např. Kraj Vysočina 2) – do ÚRÚ ČR a TOM se nedostane, aplikace ho přesměruje. Omezení hlídá i databáze (RLS).'],
   ['🔢','Ext. ID OJ','Útvary mají číslo <b>Ext. ID OJ</b> z ISoSS – zobrazuje se ve stromu u názvu, v Systemizaci a v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>Ext. ID</b>.'],
