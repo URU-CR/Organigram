@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-08.1';
+const APP_VERSION='2026-12-08.2';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -710,6 +710,8 @@ function exportChartPage(fmt,title,withDate){
   const c=$('#chart'), oc=c&&c.querySelector('.oc'); if(!oc){ toast('Nejdřív otevřete pohled Diagram.'); return; }
   const mm=96/25.4, M=7, page=fmt==='A3'?[420,297]:[297,210];
   const headH=(title||withDate)?9:0, availW=(page[0]-2*M)*mm, availH=(page[1]-2*M-headH)*mm-4;
+  // tiskové rozvržení zapnout už na obrazovce (skryje ovládací prvky v dlaždicích), zafixovat šířku a překreslit spojnice, aby se v tisku nic nepřeskládalo
+  document.body.classList.add('cx-print'); oc.style.width=oc.offsetWidth+'px'; drawConnectors(oc);
   // skutečný rozsah obsahu (při zvětšení 100 %): krajní okraje všech dlaždic vůči .oc
   const zs=(state.zoom||85)/100, ob=oc.getBoundingClientRect(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   oc.querySelectorAll('.box').forEach(b=>{ const r=b.getBoundingClientRect(); x0=Math.min(x0,(r.left-ob.left)/zs); y0=Math.min(y0,(r.top-ob.top)/zs); x1=Math.max(x1,(r.right-ob.left)/zs); y1=Math.max(y1,(r.bottom-ob.top)/zs); });
@@ -724,8 +726,7 @@ function exportChartPage(fmt,title,withDate){
   let st=$('#cxPage'); if(!st){ st=document.createElement('style'); st.id='cxPage'; document.head.appendChild(st); }
   st.textContent=`@page{size:${fmt} landscape;margin:${M}mm}`;
   document.body.style.setProperty('--cx-s',sc); document.body.style.setProperty('--cx-w',Math.ceil(w*sc)+'px'); document.body.style.setProperty('--cx-h',Math.ceil(h*sc)+'px');
-  document.body.classList.add('cx-print');
-  const done=()=>{ document.body.classList.remove('cx-print'); st.textContent=''; window.removeEventListener('afterprint',done); c.scrollLeft=keep.l; c.scrollTop=keep.t; };
+  const done=()=>{ document.body.classList.remove('cx-print'); st.textContent=''; window.removeEventListener('afterprint',done); oc.style.width=''; drawConnectors(oc); c.scrollLeft=keep.l; c.scrollTop=keep.t; };
   window.addEventListener('afterprint',done);
   setTimeout(()=>window.print(),60);
   if(sc<0.25) toast('Diagram je velký – na stránce bude hodně zmenšený. Zvažte formát A3 nebo sbalení části větví.');
