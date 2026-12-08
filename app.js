@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-08.4';
+const APP_VERSION='2026-12-08.5';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -204,7 +204,7 @@ function migrateStructure(st){
   const findOld=tpl=>(tpl.extId&&oldByExt[tpl.extId])||(oldById[tpl.id]&&(!oldById[tpl.id].extId||!tpl.extId||oldById[tpl.id].extId===tpl.extId)?oldById[tpl.id]:null)||oldByName[tpl.name];
   let n=1, extra=0; const usedOld=new Set(); const newUnits=STRUCTURE.map(tpl=>{
     const old=findOld(tpl);
-    if(old){ usedOld.add(old); const pos=reconcilePositions(old.positions,tpl.positions,()=>'p'+Date.now().toString(36)+(n++)); extra+=applySysTpl(pos,tpl.positions,st); return {...tpl, loc:old.loc||tpl.loc||guessUnitLoc(tpl.name), positions:pos}; }
+    if(old){ usedOld.add(old); const pos=reconcilePositions(old.positions,tpl.positions,()=>'p'+Date.now().toString(36)+(n++)); extra+=applySysTpl(pos,tpl.positions,st); return {...tpl, loc:old.loc||tpl.loc||guessUnitLoc(tpl.name), ...((old.espis||tpl.espis)?{espis:old.espis||tpl.espis}:{}), positions:pos}; }
     return {...tpl, loc:tpl.loc||guessUnitLoc(tpl.name), positions:tpl.positions.map(p=>({id:'p'+Date.now().toString(36)+(n++), ...p, person:null}))};
   });
   const removed=st.units.filter(u=>!usedOld.has(u)); const freed=[];
@@ -266,7 +266,7 @@ function renderUnit(u){
   const head=document.createElement('div'); head.className='uhead';
   head.innerHTML=`<span class="bar" style="background:${SRC_DARK[u.src]||'#999'}"></span>
     <button class="tog" aria-label="Sbalit/rozbalit">${state.collapsed[u.id]?'▸':'▾'}</button>
-    <span class="uname" title="${u.head?'v organigramu uveden/a: '+esc(u.head):''}">${esc(u.name)}<span class="lvl">${LEVEL_LBL[u.level]||''}</span>${u.extId?`<span class="lvl extid" title="Ext. ID organizační jednotky (ISoSS)">OJ ${esc(u.extId)}</span>`:''}${u.head?`<span class="lvl" style="font-style:italic">${esc(u.head)}</span>`:''}</span>
+    <span class="uname" title="${u.head?'v organigramu uveden/a: '+esc(u.head):''}">${u.espis?`<span class="ucode" title="kód útvaru v eSpisu">${esc(u.espis)}</span>`:''}${esc(u.name)}<span class="lvl">${LEVEL_LBL[u.level]||''}</span>${u.extId?`<span class="lvl extid" title="Ext. ID organizační jednotky (ISoSS)">OJ ${esc(u.extId)}</span>`:''}${u.head?`<span class="lvl" style="font-style:italic">${esc(u.head)}</span>`:''}</span>
     <span class="srcbadge" style="background:${SRC_COLOR[u.src]}">${esc(u.src)}</span>
     <span class="fill ${filled===total&&total?'full':''}" title="obsazeno / míst · FTE obsazeno / kapacita${sub.total!==total?' (v závorce včetně podřízených)':''}">${filled}/${total}${sub.total!==total?` <span style="opacity:.7">(${sub.filled}/${sub.total})</span>`:''} <span class="ftec">${fmtF(sub.total!==total?FD.occ:F.occ)}/${fmtF(sub.total!==total?FD.cap:F.cap)}&nbsp;FTE</span></span>`;
   head.querySelector('.fill').before(locSelect(u));
@@ -386,7 +386,7 @@ function structEditor(u,div,head){
   const m=byId(); const par=m[u.parent]; const sibs=state.units.filter(x=>x.parent===u.parent); const idx=sibs.indexOf(u);
   const bar=document.createElement('div'); bar.className='sedit';
   const cnt=k=>u.positions.filter(p=>p.kind===k).length;
-  bar.innerHTML=`<button class="small" data-a="ren" title="přejmenovat">✎ název</button><button class="small" data-a="ext" title="Ext. ID organizační jednotky (ISoSS)">Ext. ID${u.extId?' '+esc(u.extId):''}</button>
+  bar.innerHTML=`<button class="small" data-a="ren" title="přejmenovat">✎ název</button><button class="small" data-a="ext" title="Ext. ID organizační jednotky (ISoSS)">Ext. ID${u.extId?' '+esc(u.extId):''}</button><button class="small" data-a="esp" title="kód útvaru v eSpisu">eSpis${u.espis?' '+esc(u.espis):''}</button>
     <select data-a="lvl" title="úroveň útvaru">${Object.entries(LEVEL_LBL).map(([k,v])=>`<option value="${k}" ${u.level===k?'selected':''}>${v}</option>`).join('')}</select>
     <select data-a="src" title="zdrojový úřad / barva">${SOURCES.filter(s=>s!=='Jiný').map(s=>`<option ${u.src===s?'selected':''}>${s}</option>`).join('')}</select>
     <span class="cnts" title="počet míst: vedoucí + asistenti + referenti (obsazená místa se neodebírají)">místa <input type="number" min="0" max="9" data-k="head" value="${cnt('head')}"> + <input type="number" min="0" max="9" data-k="asst" value="${cnt('asst')}"> + <input type="number" min="0" max="99" data-k="ref" value="${cnt('ref')}"></span>
@@ -397,6 +397,7 @@ function structEditor(u,div,head){
   const chg=(action,detail)=>{ logChange&&logChange('struktura',detail); save(); render(); };
   bar.querySelector('[data-a=ren]').onclick=()=>{ const n=prompt('Název útvaru:',u.name); if(n!==null&&n.trim()){ const o=u.name; u.name=n.trim(); chg('ren',`${o} → ${u.name}`); } };
   bar.querySelector('[data-a=ext]').onclick=()=>{ const n=prompt('Ext. ID OJ (ISoSS):',u.extId||''); if(n===null) return; const v=n.trim(); if(v) u.extId=v; else delete u.extId; chg('ext',`${u.name}: Ext. ID OJ ${v||'–'}`); };
+  bar.querySelector('[data-a=esp]').onclick=()=>{ const n=prompt('Kód útvaru v eSpisu (např. 111):',u.espis||''); if(n===null) return; const v=n.trim(); if(v) u.espis=v; else delete u.espis; chg('esp',`${u.name}: kód eSpis ${v||'–'}`); };
   bar.querySelector('[data-a=lvl]').onchange=e=>{ u.level=e.target.value; u.positions.filter(p=>p.kind==='head').forEach(p=>p.label=u.head_lbl||HEAD_LBL[u.level]); chg('lvl',`${u.name}: úroveň ${LEVEL_LBL[u.level]}`); };
   bar.querySelector('[data-a=src]').onchange=e=>{ u.src=e.target.value; chg('src',`${u.name}: zdroj ${u.src}`); };
   bar.querySelectorAll('.cnts input').forEach(inp=>inp.onchange=()=>{ const counts=['head','asst','ref'].map(k=>+bar.querySelector(`.cnts input[data-k=${k}]`).value||0);
@@ -632,7 +633,7 @@ $('#btnVacant').onclick=()=>{
   const m=byId(); const rows=[];
   for(const u of state.units){ const path=unitPath(u); const loc=unitLoc(u);
     u.positions.filter(p=>posFree(u,p)>0.005).forEach(p=>rows.push({'Volná kapacita (úv.)':posFree(u,p),'Sekce':path[1]||'', 'Odbor':u.level==='odbor'?u.name:(m[u.parent]&&m[u.parent].level==='odbor'?m[u.parent].name:''), 'Útvar':u.name,'Úroveň':LEVEL_LBL[u.level],'Lokalita':loc?LOC[loc].name:'','Místo':p.label,'Druh':KIND_LBL[p.kind],'Kategorie':p.cat==='nad'?'nadpožadavek':'delimitace','Zdroj útvaru':u.src})); }
-  const byUnit=state.units.map(u=>{const f=u.positions.filter(p=>posFree(u,p)>0.005); const loc=unitLoc(u); return {'Ext. ID OJ':u.extId||'','Útvar':u.name,'Úroveň':LEVEL_LBL[u.level],'Lokalita':loc?LOC[loc].name:'','Volných míst':f.length,'Volná kapacita (úv.)':Math.round(f.reduce((a,p)=>a+posFree(u,p),0)*100)/100,'z toho vedoucí':f.filter(p=>p.kind==='head').length,'z toho delimitace':f.filter(p=>p.cat==='delim').length,'z toho nadpožadavek':f.filter(p=>p.cat==='nad').length,'Míst celkem':u.positions.length};}).filter(r=>r['Volných míst']);
+  const byUnit=state.units.map(u=>{const f=u.positions.filter(p=>posFree(u,p)>0.005); const loc=unitLoc(u); return {'Ext. ID OJ':u.extId||'','Kód eSpis':u.espis||'','Útvar':u.name,'Úroveň':LEVEL_LBL[u.level],'Lokalita':loc?LOC[loc].name:'','Volných míst':f.length,'Volná kapacita (úv.)':Math.round(f.reduce((a,p)=>a+posFree(u,p),0)*100)/100,'z toho vedoucí':f.filter(p=>p.kind==='head').length,'z toho delimitace':f.filter(p=>p.cat==='delim').length,'z toho nadpožadavek':f.filter(p=>p.cat==='nad').length,'Míst celkem':u.positions.length};}).filter(r=>r['Volných míst']);
   const cols=[...LOCATIONS,{id:null,name:'Neurčeno'}].map(l=>{const f=rows.filter(r=>r['Lokalita']===(l.id?l.name:'')); return {'Lokalita':l.name,'Volných míst':f.length,'z toho vedoucí':f.filter(r=>r['Druh']==='vedoucí').length,'delimitace':f.filter(r=>r['Kategorie']==='delimitace').length,'nadpožadavek':f.filter(r=>r['Kategorie']==='nadpožadavek').length};}).filter(r=>r['Volných míst']);
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{'Útvar':'žádná volná místa'}]),'Volná místa');
@@ -644,12 +645,12 @@ $('#btnExport').onclick=()=>{
   const rows=[]; const m=byId();
   for(const u of state.units){ const path=unitPath(u);
     for(const p of u.positions){ const hs=posPersons(p).map(id=>state.people[id]); (hs.length?hs:[null]).forEach(h=>{
-      rows.push({'Ext. ID OJ':u.extId||'','Ext. ID místa':p.extId||'','Sekce':path[1]||'', 'Odbor':u.level==='odbor'?u.name:(m[u.parent]&&m[u.parent].level==='odbor'?m[u.parent].name:''), 'Útvar':u.name,'Úroveň':LEVEL_LBL[u.level],'Zdroj útvaru':u.src,
+      rows.push({'Ext. ID OJ':u.extId||'','Kód eSpis':u.espis||'','Ext. ID místa':p.extId||'','Sekce':path[1]||'', 'Odbor':u.level==='odbor'?u.name:(m[u.parent]&&m[u.parent].level==='odbor'?m[u.parent].name:''), 'Útvar':u.name,'Úroveň':LEVEL_LBL[u.level],'Zdroj útvaru':u.src,
         'Místo':p.label,'Druh':KIND_LBL[p.kind],'Kategorie místa':p.cat==='nad'?'nadpožadavek':'delimitace',
         'Lokalita':(()=>{const l=h?personLoc(h).id:unitLoc(u);return l?LOC[l].name:'';})(),'Jméno':h?h.name:'','Zdrojový úřad':h?h.src:'','Současný útvar':h?h.unit:'','Současné označení místa':h?h.role:'','Číslo místa':h?h.posId:'','Kategorie':h?h.cat:'','Obory služby':h?h.fields:'','Platová třída':h?h.cls:'','Úvazek':h?personFte(h):'','Kapacita místa (úv.)':posCap(u,p),'Poznámka':h?h.note:''}); }); } }
   const assigned=new Set(allPositions().flatMap(x=>x.p.persons));
   const un=Object.values(state.people).filter(p=>!assigned.has(p.id)).map(p=>({'Jméno':p.name,'Lokalita':p.loc?LOC[p.loc].name:'','Zdrojový úřad':p.src,'Současný útvar':p.unit,'Označení místa':p.role,'Číslo místa':p.posId,'Kategorie':p.cat,'Obory služby':p.fields,'Platová třída':p.cls,'Úvazek':p.fte,'Poznámka':p.note}));
-  const sum=state.units.map(u=>({'Ext. ID OJ':u.extId||'','Útvar':u.name,'Úroveň':LEVEL_LBL[u.level],'Zdroj':u.src,'Míst':u.positions.length,'Obsazeno':u.positions.filter(p=>p.persons.length).length,'Volných':u.positions.filter(p=>!p.persons.length).length,'z toho nadpožadavek volných':u.positions.filter(p=>!p.persons.length&&p.cat==='nad').length,'FTE obsazeno':Math.round(unitFte(u,false).occ*100)/100,'FTE kapacita':Math.round(unitFte(u,false).cap*100)/100}));
+  const sum=state.units.map(u=>({'Ext. ID OJ':u.extId||'','Kód eSpis':u.espis||'','Útvar':u.name,'Úroveň':LEVEL_LBL[u.level],'Zdroj':u.src,'Míst':u.positions.length,'Obsazeno':u.positions.filter(p=>p.persons.length).length,'Volných':u.positions.filter(p=>!p.persons.length).length,'z toho nadpožadavek volných':u.positions.filter(p=>!p.persons.length&&p.cat==='nad').length,'FTE obsazeno':Math.round(unitFte(u,false).occ*100)/100,'FTE kapacita':Math.round(unitFte(u,false).cap*100)/100}));
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Obsazení');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(un.length?un:[{'Jméno':''}]),'Nezařazení');
@@ -751,7 +752,7 @@ function boxEl(u){
   const box=document.createElement('div'); box.className='box '+u.level; box.dataset.uid=u.id;
   normalizePositions(); const filled=u.positions.filter(p=>p.persons.length).length,total=u.positions.length,free=total-filled; const partial=Math.round(u.positions.filter(p=>p.persons.length).reduce((a,p)=>a+Math.max(0,posFree(u,p)),0)*100)/100; const FB=unitFte(u,childrenOf(u.id).length>0);
   const sub=subtreeCount(u); const crit=isCrit(u); if(crit) box.classList.add('crit'); const cs=childrenOf(u.id).length?sub:{total,filled}; const pctTxt=cs.total?Math.round(100*cs.filled/cs.total)+' %':'';
-  box.innerHTML=`<div class="bh" style="border-top-color:${SRC_DARK[u.src]||'#999'}"><div class="bn" title="${u.head?'v organigramu uveden/a: '+esc(u.head):''}">${esc(u.name)}${u.head?`<div style="font-weight:400;font-size:11px;color:var(--muted);font-style:italic">${esc(u.head)}</div>`:''}</div>
+  box.innerHTML=`<div class="bh" style="border-top-color:${SRC_DARK[u.src]||'#999'}"><div class="bn" title="${u.head?'v organigramu uveden/a: '+esc(u.head):''}">${u.espis?`<span class="ucode" title="kód útvaru v eSpisu">${esc(u.espis)}</span>`:''}${esc(u.name)}${u.head?`<div style="font-weight:400;font-size:11px;color:var(--muted);font-style:italic">${esc(u.head)}</div>`:''}</div>
     <div class="bm"><span class="srcbadge" style="background:${SRC_COLOR[u.src]}">${esc(u.src)}</span><span class="pct">${pctTxt}</span><span class="fill ${filled===total&&total?'full':''}" title="obsazeno / míst${sub.total!==total?' (v závorce včetně podřízených)':''}">${filled}/${total}${sub.total!==total?` <span style="opacity:.7">(${sub.filled}/${sub.total})</span>`:''}<span class="ftec"> ${fmtF(FB.occ)} FTE</span></span></div></div>`;
   box.querySelector('.bm').insertBefore(locSelect(u),box.querySelector('.bm .fill'));
   const bp=document.createElement('div'); bp.className='bp';
@@ -975,7 +976,7 @@ function renderSys(){
   rows.forEach(r=>{
     if(r.u!==lastU){ lastU=r.u; const tr=document.createElement('tr'); tr.className='ug'; const uid=r.u.id;
       const ids=rows.filter(x=>x.u===r.u).map(x=>x.p.id); const allSel=ids.every(i=>sysSel.has(i));
-      tr.innerHTML=`<td><input type="checkbox" ${allSel?'checked':''} title="vybrat celý útvar"></td><td colspan="14"><span class="bar" style="background:${SRC_DARK[r.u.src]}"></span>${esc(unitPath(r.u).slice(1).join(' › ')||r.u.name)}<span class="lv">${LEVEL_LBL[r.u.level]} · ${r.u.positions.length} míst · ${esc(r.u.src)}${r.u.extId?' · Ext. ID OJ '+esc(r.u.extId):''}</span></td>`;
+      tr.innerHTML=`<td><input type="checkbox" ${allSel?'checked':''} title="vybrat celý útvar"></td><td colspan="14"><span class="bar" style="background:${SRC_DARK[r.u.src]}"></span>${esc(unitPath(r.u).slice(1).join(' › ')||r.u.name)}<span class="lv">${LEVEL_LBL[r.u.level]} · ${r.u.positions.length} míst · ${esc(r.u.src)}${r.u.extId?' · Ext. ID OJ '+esc(r.u.extId):''}${r.u.espis?' · eSpis '+esc(r.u.espis):''}</span></td>`;
       tr.querySelector('input').onchange=e=>{ ids.forEach(i=>e.target.checked?sysSel.add(i):sysSel.delete(i)); renderSys(); };
       tb.appendChild(tr); }
     const tr=document.createElement('tr'); const S=r.sys; const mis=clsMismatch(r.u,r.p); tr.className=(sysSel.has(r.p.id)?'sel ':'')+(r.p.cat==='nad'?'nad ':'')+(mis?'mis':''); tr.dataset.pid=r.p.id;
@@ -1034,7 +1035,7 @@ $('#btnSys').onclick=()=>{
   ws['!cols']=[4.3,5.7,5.7,5.7,5.7,5.5,46,5.2,4.7,6.2,8,7.7,12.7,6.5,5.8,6,6.5,3.8,6,5.8,10].map(w=>({wch:w}));
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Systemizace');
   // second sheet: same data with unit names, for work
-  const flat=sysRows().map(r=>{const hs=posPersons(r.p).map(id=>state.people[id]); const h=hs.length?{name:hs.map(x=>x.name).join('; '),src:[...new Set(hs.map(x=>x.src))].join('; '),cls:hs.map(x=>x.cls||'').join('; '),fte:Math.round(hs.reduce((a,x)=>a+personFte(x),0)*100)/100,id:hs[0].id,loc:hs[0].loc}:null; return {'Pořad. č.':r.n,'Ext. ID OJ':r.u.extId||'','Ext. ID místa':r.p.extId||(r.p.mimoSys?'mimo systemizaci':''),'Sekce':unitPath(r.u)[1]||'','Útvar':r.u.name,'Stupeň řízení':stupen(r.u,r.p)||'','Typ':SYS_TYP[r.sys.typ],'Funkční označení':r.sys.ozn,'Úvazek':+r.sys.fte,'Obor služby':r.sys.obor,'Kód činností':r.sys.kod,'Odb. požadavky':r.sys.odb,'Platová třída':r.sys.cls,'Občanství ČR':r.sys.obc?'ano':'','Zákaz konkurence':r.sys.zk?'ano':'','Datum zániku':r.sys.zanik,'Kategorie':r.p.cat==='nad'?'nadpožadavek':'delimitace','Lokalita':(()=>{const l=h?personLoc(h).id:unitLoc(r.u);return l?LOC[l].name:'';})(),'Obsazeno':h?h.name:'','Zdrojový úřad':h?h.src:'','Třída zaměstnance':h?h.cls:''};});
+  const flat=sysRows().map(r=>{const hs=posPersons(r.p).map(id=>state.people[id]); const h=hs.length?{name:hs.map(x=>x.name).join('; '),src:[...new Set(hs.map(x=>x.src))].join('; '),cls:hs.map(x=>x.cls||'').join('; '),fte:Math.round(hs.reduce((a,x)=>a+personFte(x),0)*100)/100,id:hs[0].id,loc:hs[0].loc}:null; return {'Pořad. č.':r.n,'Ext. ID OJ':r.u.extId||'','Kód eSpis':r.u.espis||'','Ext. ID místa':r.p.extId||(r.p.mimoSys?'mimo systemizaci':''),'Sekce':unitPath(r.u)[1]||'','Útvar':r.u.name,'Stupeň řízení':stupen(r.u,r.p)||'','Typ':SYS_TYP[r.sys.typ],'Funkční označení':r.sys.ozn,'Úvazek':+r.sys.fte,'Obor služby':r.sys.obor,'Kód činností':r.sys.kod,'Odb. požadavky':r.sys.odb,'Platová třída':r.sys.cls,'Občanství ČR':r.sys.obc?'ano':'','Zákaz konkurence':r.sys.zk?'ano':'','Datum zániku':r.sys.zanik,'Kategorie':r.p.cat==='nad'?'nadpožadavek':'delimitace','Lokalita':(()=>{const l=h?personLoc(h).id:unitLoc(r.u);return l?LOC[l].name:'';})(),'Obsazeno':h?h.name:'','Zdrojový úřad':h?h.src:'','Třída zaměstnance':h?h.cls:''};});
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat),'Podle útvarů');
   XLSX.writeFile(wb,`URU_systemizace_${stamp()}.xlsx`);
 };
@@ -1173,6 +1174,7 @@ const HELP=[
   ['🔑','Změnit heslo','Tlačítkem <b>Změnit heslo</b> vedle „Odhlásit“ si nastavíte vlastní heslo (např. místo počátečního hesla od správce); pak se přihlásíte e-mailem a heslem.'],
   ['🔒','Omezený přístup','Uživatel s rolí <b>kraj</b> (v tabulce organigram_roles s vyplněným rozsahem <code>scope</code>) vidí jen svůj sdílený krajský organigram (např. Kraj Vysočina 2) – do ÚRÚ ČR a TOM se nedostane, aplikace ho přesměruje. Omezení hlídá i databáze (RLS).'],
   ['🔢','Ext. ID OJ','Útvary mají číslo <b>Ext. ID OJ</b> z ISoSS – zobrazuje se ve stromu u názvu, v Systemizaci a v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>Ext. ID</b>.'],
+  ['🗂️','Kód útvaru v eSpisu','Před názvem útvaru (ve stromu i v diagramu) je šedé číslo – <b>kód organizační jednotky v eSpisu</b> (např. 111 = Samostatné oddělení staveb pozemních komunikací I), převzatý z exportu OrgAdmin eSpisu. Je také v Systemizaci a ve sloupci „Kód eSpis“ v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>eSpis</b>. Útvary, které v eSpisu zatím nejsou, kód nemají.'],
   ['💻','IT','Přehled a úpravy IT vybavení osob (dostupné správci a roli IT).'],
   ['🏛️','ÚRÚ ČR / Krajské ÚRÚ','Přepínač organizace nahoře. Role personální pracuje jen s ÚRÚ ČR.']]},
  {g:'Lidé a místa',items:[
