@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-08.2';
+const APP_VERSION='2026-12-08.4';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -706,30 +706,44 @@ $('#btnChartExport').onclick=()=>{ const roots=state.units.filter(u=>!u.parent);
   $('#cxTitle').value='Organigram ÚRÚ ČR'+(r&&roots.length>1?' – '+r.name:''); $('#dlgChartExport').showModal(); };
 $('#cxCancel').onclick=()=>$('#dlgChartExport').close();
 $('#cxOk').onclick=()=>{ const fmt=$('#cxFmt').value, title=$('#cxTitle').value.trim(), withDate=$('#cxDate').checked; $('#dlgChartExport').close(); exportChartPage(fmt,title,withDate); };
-function exportChartPage(fmt,title,withDate){
+$('#cxPng').onclick=()=>{ const title=$('#cxTitle').value.trim(), withDate=$('#cxDate').checked; $('#dlgChartExport').close(); exportChartPage('A3',title,withDate,'png'); };
+function loadScript(src){ return new Promise((res,rej)=>{ if(document.querySelector(`script[data-src="${src}"]`)) return res(); const e=document.createElement('script'); e.src=src; e.dataset.src=src; e.onload=res; e.onerror=()=>rej(new Error('nelze načíst '+src)); document.head.appendChild(e); }); }
+// Diagram se nejdřív vykreslí do obrázku přesně tak, jak je na obrazovce (spojnice i dlaždice z jednoho rozvržení),
+// a teprve obrázek se zmenší na jednu stranu – tisk prohlížeče tak nic nepřeskládá.
+async function exportChartPage(fmt,title,withDate,mode){
   const c=$('#chart'), oc=c&&c.querySelector('.oc'); if(!oc){ toast('Nejdřív otevřete pohled Diagram.'); return; }
-  const mm=96/25.4, M=7, page=fmt==='A3'?[420,297]:[297,210];
-  const headH=(title||withDate)?9:0, availW=(page[0]-2*M)*mm, availH=(page[1]-2*M-headH)*mm-4;
-  // tiskové rozvržení zapnout už na obrazovce (skryje ovládací prvky v dlaždicích), zafixovat šířku a překreslit spojnice, aby se v tisku nic nepřeskládalo
-  document.body.classList.add('cx-print'); oc.style.width=oc.offsetWidth+'px'; drawConnectors(oc);
-  // skutečný rozsah obsahu (při zvětšení 100 %): krajní okraje všech dlaždic vůči .oc
-  const zs=(state.zoom||85)/100, ob=oc.getBoundingClientRect(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-  oc.querySelectorAll('.box').forEach(b=>{ const r=b.getBoundingClientRect(); x0=Math.min(x0,(r.left-ob.left)/zs); y0=Math.min(y0,(r.top-ob.top)/zs); x1=Math.max(x1,(r.right-ob.left)/zs); y1=Math.max(y1,(r.bottom-ob.top)/zs); });
-  if(!isFinite(x0)){ x0=0; y0=0; x1=oc.scrollWidth; y1=oc.scrollHeight; }
-  x0=Math.max(0,x0-4); y0=Math.max(0,y0-4);
-  const w=x1-x0+8, h=y1-y0+8; const sc=Math.min(availW/w, availH/h);
-  const keep={l:c.scrollLeft,t:c.scrollTop}; c.scrollLeft=0; c.scrollTop=0;
-  document.body.style.setProperty('--cx-x',(-x0*sc)+'px'); document.body.style.setProperty('--cx-y',(-y0*sc)+'px');
-  let head=$('#cxHead'); if(!head){ head=document.createElement('div'); head.id='cxHead'; c.parentNode.insertBefore(head,c); }
+  toast('Připravuji obrázek diagramu…');
+  try{ if(typeof html2canvas!=='function') await loadScript('vendor/html2canvas.min.js?v='+APP_VERSION); }catch(e){ alert('Export se nepodařilo připravit: '+e.message); return; }
+  const keep={l:c.scrollLeft,t:c.scrollTop,tr:oc.style.transform};
+  document.body.classList.add('cx-prep'); oc.style.transform='none'; oc.style.width=oc.offsetWidth+'px'; oc.style.minWidth='0'; drawConnectors(oc);
+  let canvas;
+  try{
+    const ob=oc.getBoundingClientRect(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    oc.querySelectorAll('.box').forEach(b=>{ const r=b.getBoundingClientRect(); x0=Math.min(x0,r.left-ob.left); y0=Math.min(y0,r.top-ob.top); x1=Math.max(x1,r.right-ob.left); y1=Math.max(y1,r.bottom-ob.top); });
+    if(!isFinite(x0)){ x0=0; y0=0; x1=oc.scrollWidth; y1=oc.scrollHeight; }
+    x0=Math.max(0,x0-6); y0=Math.max(0,y0-6); const w=Math.ceil(x1-x0+12), h=Math.ceil(y1-y0+12);
+    const fw=Math.max(oc.scrollWidth,x1), fh=Math.max(oc.scrollHeight,y1);
+    const px=Math.min(3, Math.sqrt(15e6/(fw*fh)));   // limit plochy plátna (Safari ~16,7 Mpx)
+    c.scrollLeft=0; c.scrollTop=0;
+    const full=await html2canvas(oc,{scale:px,backgroundColor:'#ffffff',logging:false,useCORS:true,scrollX:0,scrollY:0});
+    canvas=document.createElement('canvas'); canvas.width=Math.round(w*px); canvas.height=Math.round(h*px);
+    const g=canvas.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,canvas.width,canvas.height); g.drawImage(full,Math.round(x0*px),Math.round(y0*px),canvas.width,canvas.height,0,0,canvas.width,canvas.height);
+  }catch(e){ console.error(e); alert('Vykreslení diagramu selhalo: '+(e.message||e)); }
+  finally{ document.body.classList.remove('cx-prep'); oc.style.transform=keep.tr; oc.style.width=''; oc.style.minWidth=''; drawConnectors(oc); c.scrollLeft=keep.l; c.scrollTop=keep.t; }
+  if(!canvas) return;
   const ps=allPositions(), occ=ps.filter(x=>x.p.persons.length).length;
-  head.innerHTML=esc(title||'')+(withDate?`<small>stav k ${new Date().toLocaleDateString('cs-CZ')} · obsazeno ${occ} z ${ps.length} míst</small>`:'');
+  const sub=withDate?`stav k ${new Date().toLocaleDateString('cs-CZ')} · obsazeno ${occ} z ${ps.length} míst`:'';
+  if(mode==='png'){ const a=document.createElement('a'); a.download=(title||'organigram').replace(/[\\/:*?"<>|]+/g,'_')+'.png'; a.href=canvas.toDataURL('image/png'); a.click(); return; }
+  const M=7, page=fmt==='A3'?[420,297]:[297,210], headH=(title||sub)?9:0;
+  let box=$('#cxPrint'); if(!box){ box=document.createElement('div'); box.id='cxPrint'; document.body.appendChild(box); }
+  box.innerHTML=`<div class="cxh">${esc(title||'')}${sub?`<small>${esc(sub)}</small>`:''}</div><img alt="">`;
+  const img=box.querySelector('img'); img.style.maxWidth=(page[0]-2*M)+'mm'; img.style.maxHeight=(page[1]-2*M-headH-1)+'mm';
   let st=$('#cxPage'); if(!st){ st=document.createElement('style'); st.id='cxPage'; document.head.appendChild(st); }
   st.textContent=`@page{size:${fmt} landscape;margin:${M}mm}`;
-  document.body.style.setProperty('--cx-s',sc); document.body.style.setProperty('--cx-w',Math.ceil(w*sc)+'px'); document.body.style.setProperty('--cx-h',Math.ceil(h*sc)+'px');
-  const done=()=>{ document.body.classList.remove('cx-print'); st.textContent=''; window.removeEventListener('afterprint',done); oc.style.width=''; drawConnectors(oc); c.scrollLeft=keep.l; c.scrollTop=keep.t; };
+  const done=()=>{ document.body.classList.remove('cx-img'); st.textContent=''; box.innerHTML=''; window.removeEventListener('afterprint',done); };
   window.addEventListener('afterprint',done);
-  setTimeout(()=>window.print(),60);
-  if(sc<0.25) toast('Diagram je velký – na stránce bude hodně zmenšený. Zvažte formát A3 nebo sbalení části větví.');
+  img.onload=()=>{ document.body.classList.add('cx-img'); setTimeout(()=>window.print(),80); };
+  img.src=canvas.toDataURL('image/png');
 }
 $('#zoom').oninput=()=>{ state.zoom=+$('#zoom').value; $('#zoomVal').textContent=state.zoom+' %'; const oc=$('#chart .oc'); if(oc) oc.style.transform='scale('+state.zoom/100+')'; };
 
@@ -1025,6 +1039,7 @@ $('#btnSys').onclick=()=>{
   XLSX.writeFile(wb,`URU_systemizace_${stamp()}.xlsx`);
 };
 function drawConnectors(oc){
+  oc.querySelectorAll(':scope > svg.conn').forEach(x=>x.remove()); // vždy jen jedna vrstva spojnic (při překreslení se stará maže)
   const rel=el=>{ let x=0,y=0,e=el; while(e&&e!==oc){ x+=e.offsetLeft; y+=e.offsetTop; e=e.offsetParent; } return {x,y,w:el.offsetWidth,h:el.offsetHeight}; };
   const boxes={}; oc.querySelectorAll('.box').forEach(b=>boxes[b.dataset.uid]=b);
   let d='';
@@ -1152,7 +1167,7 @@ const HELP=[
   ['❓','Nápověda','Otevře se tlačítkem <b>? Nápověda</b> nebo klávesou <kbd>?</kbd>, zavře <kbd>Esc</kbd>. Políčko nahoře filtruje témata.']]},
  {g:'Pohledy',items:[
   ['🌳','Strom','Základní pohled: sekce → odbory → oddělení → útvary s jednotlivými místy a lidmi. Skupiny lze sbalovat a rozbalovat.'],
-  ['🗺️','Diagram','Grafický organigram vybraného útvaru. Kořen vyberete v rozbalovací nabídce, velikost posuvníkem <b>Zvětšení</b>. Tlačítko <b>⎙ Export na 1 stranu</b> zmenší celý zobrazený diagram na jednu stránku na šířku (A4 nebo A3) s nadpisem a datem; v tiskovém okně zvolte „Uložit jako PDF“. Sbalené větve se exportují sbalené.'],
+  ['🗺️','Diagram','Grafický organigram vybraného útvaru. Kořen vyberete v rozbalovací nabídce, velikost posuvníkem <b>Zvětšení</b>. Tlačítko <b>⎙ Export na 1 stranu</b> vykreslí celý zobrazený diagram do obrázku a zmenší ho na jednu stránku na šířku (A4 nebo A3) s nadpisem a datem; v tiskovém okně zvolte „Uložit jako PDF“. Obrázek jde stáhnout i jako PNG. Sbalené větve se exportují sbalené.'],
   ['📍','Lokality','Rozdělení lidí podle pracovišť. Osobu přetažením přesunete do jiné lokality.'],
   ['📊','Systemizace','Systemizace služebních a pracovních míst podle formuláře MV. Odpovídá <b>schválené systemizaci od 1. 1. 2027</b> (ISoSS návrh 0000029985 z 30. 11. 2026; 404 míst: 361 služebních, 43 pracovních) – místa mají <b>Ext. ID místa</b>, typ, úvazek, platovou třídu, obor služby, kód činností a stupeň řízení. Obory služby jsou podle NV č. 199/2026 Sb. (např. 166 = Stavební řád, 141 = Územní plánování; název oboru ukáže najetí myší na pole). Místo obsazené nad rámec systemizace je označeno „mimo systemizaci“.'],
   ['🔑','Změnit heslo','Tlačítkem <b>Změnit heslo</b> vedle „Odhlásit“ si nastavíte vlastní heslo (např. místo počátečního hesla od správce); pak se přihlásíte e-mailem a heslem.'],
