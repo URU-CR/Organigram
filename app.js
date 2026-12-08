@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-08.5';
+const APP_VERSION='2026-12-08.6';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -1174,7 +1174,7 @@ const HELP=[
   ['🔑','Změnit heslo','Tlačítkem <b>Změnit heslo</b> vedle „Odhlásit“ si nastavíte vlastní heslo (např. místo počátečního hesla od správce); pak se přihlásíte e-mailem a heslem.'],
   ['🔒','Omezený přístup','Uživatel s rolí <b>kraj</b> (v tabulce organigram_roles s vyplněným rozsahem <code>scope</code>) vidí jen svůj sdílený krajský organigram (např. Kraj Vysočina 2) – do ÚRÚ ČR a TOM se nedostane, aplikace ho přesměruje. Omezení hlídá i databáze (RLS).'],
   ['🔢','Ext. ID OJ','Útvary mají číslo <b>Ext. ID OJ</b> z ISoSS – zobrazuje se ve stromu u názvu, v Systemizaci a v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>Ext. ID</b>.'],
-  ['🗂️','Kód útvaru v eSpisu','Před názvem útvaru (ve stromu i v diagramu) je šedé číslo – <b>kód organizační jednotky v eSpisu</b> (např. 111 = Samostatné oddělení staveb pozemních komunikací I), převzatý z exportu OrgAdmin eSpisu. Je také v Systemizaci a ve sloupci „Kód eSpis“ v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>eSpis</b>. Útvary, které v eSpisu zatím nejsou, kód nemají.'],
+  ['🗂️','Kód útvaru v eSpisu','Před názvem útvaru (ve stromu i v diagramu) je šedé číslo – <b>kód organizační jednotky v eSpisu</b> (např. 111 = Samostatné oddělení staveb pozemních komunikací I), převzatý z exportu OrgAdmin eSpisu. Je také v Systemizaci a ve sloupci „Kód eSpis“ v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>eSpis</b>. Útvary, které v eSpisu zatím nejsou (vodní díla 140, kancelář předsedy 010, interní audit 011, kybernetická bezpečnost 012), mají kód navržený podle stejné logiky – v eSpisu je potřeba je založit s týmž kódem.'],
   ['💻','IT','Přehled a úpravy IT vybavení osob (dostupné správci a roli IT).'],
   ['🏛️','ÚRÚ ČR / Krajské ÚRÚ','Přepínač organizace nahoře. Role personální pracuje jen s ÚRÚ ČR.']]},
  {g:'Lidé a místa',items:[
