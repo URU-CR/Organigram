@@ -1,4 +1,4 @@
-const APP_VERSION='2026-11-30.2';
+const APP_VERSION='2026-12-08.1';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -701,6 +701,35 @@ $('#crit').oninput=()=>{ critLevel=+$('#crit').value; const v=CRIT_STEPS[critLev
 function setView(v){ if(ROLE.name==='personalista'&&['sys','it'].includes(v)) v='tree'; else if(!ROLE.org&&ROLE.name!=='personalista'&&!['it','chart','loc'].includes(v)) v='it'; if(isKraj()&&v==='loc') v='tree'; if(editing&&v!=='tree'){ editing=false; document.body.classList.remove('editing'); $('#btnEdit').classList.remove('on'); } state.view=v; if(v==='chart') chartFresh=true; document.body.classList.toggle('view-chart',v==='chart'); document.body.classList.toggle('view-loc',v==='loc'); document.body.classList.toggle('view-sys',v==='sys'); document.body.classList.toggle('view-it',v==='it');
   $('#vwTree').classList.toggle('on',!['chart','loc','sys','it'].includes(v)); $('#vwSys').classList.toggle('on',v==='sys'); $('#vwIT').classList.toggle('on',v==='it'); $('#vwChart').classList.toggle('on',v==='chart'); $('#vwLoc').classList.toggle('on',v==='loc'); $('#zoomWrap').hidden=v!=='chart'; $('#critWrap').hidden=v!=='chart'; render(); }
 $('#vwTree').onclick=()=>setView('tree'); $('#vwChart').onclick=()=>setView('chart'); $('#vwLoc').onclick=()=>setView('loc'); $('#vwSys').onclick=()=>setView('sys'); $('#vwIT').onclick=()=>setView('it');
+// ---------- export diagramu na jednu stranu na šířku (tisk / Uložit jako PDF) ----------
+$('#btnChartExport').onclick=()=>{ const roots=state.units.filter(u=>!u.parent); const r=roots.find(u=>u.id===state.chartRoot)||roots[0];
+  $('#cxTitle').value='Organigram ÚRÚ ČR'+(r&&roots.length>1?' – '+r.name:''); $('#dlgChartExport').showModal(); };
+$('#cxCancel').onclick=()=>$('#dlgChartExport').close();
+$('#cxOk').onclick=()=>{ const fmt=$('#cxFmt').value, title=$('#cxTitle').value.trim(), withDate=$('#cxDate').checked; $('#dlgChartExport').close(); exportChartPage(fmt,title,withDate); };
+function exportChartPage(fmt,title,withDate){
+  const c=$('#chart'), oc=c&&c.querySelector('.oc'); if(!oc){ toast('Nejdřív otevřete pohled Diagram.'); return; }
+  const mm=96/25.4, M=7, page=fmt==='A3'?[420,297]:[297,210];
+  const headH=(title||withDate)?9:0, availW=(page[0]-2*M)*mm, availH=(page[1]-2*M-headH)*mm-4;
+  // skutečný rozsah obsahu (při zvětšení 100 %): krajní okraje všech dlaždic vůči .oc
+  const zs=(state.zoom||85)/100, ob=oc.getBoundingClientRect(); let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  oc.querySelectorAll('.box').forEach(b=>{ const r=b.getBoundingClientRect(); x0=Math.min(x0,(r.left-ob.left)/zs); y0=Math.min(y0,(r.top-ob.top)/zs); x1=Math.max(x1,(r.right-ob.left)/zs); y1=Math.max(y1,(r.bottom-ob.top)/zs); });
+  if(!isFinite(x0)){ x0=0; y0=0; x1=oc.scrollWidth; y1=oc.scrollHeight; }
+  x0=Math.max(0,x0-4); y0=Math.max(0,y0-4);
+  const w=x1-x0+8, h=y1-y0+8; const sc=Math.min(availW/w, availH/h);
+  const keep={l:c.scrollLeft,t:c.scrollTop}; c.scrollLeft=0; c.scrollTop=0;
+  document.body.style.setProperty('--cx-x',(-x0*sc)+'px'); document.body.style.setProperty('--cx-y',(-y0*sc)+'px');
+  let head=$('#cxHead'); if(!head){ head=document.createElement('div'); head.id='cxHead'; c.parentNode.insertBefore(head,c); }
+  const ps=allPositions(), occ=ps.filter(x=>x.p.persons.length).length;
+  head.innerHTML=esc(title||'')+(withDate?`<small>stav k ${new Date().toLocaleDateString('cs-CZ')} · obsazeno ${occ} z ${ps.length} míst</small>`:'');
+  let st=$('#cxPage'); if(!st){ st=document.createElement('style'); st.id='cxPage'; document.head.appendChild(st); }
+  st.textContent=`@page{size:${fmt} landscape;margin:${M}mm}`;
+  document.body.style.setProperty('--cx-s',sc); document.body.style.setProperty('--cx-w',Math.ceil(w*sc)+'px'); document.body.style.setProperty('--cx-h',Math.ceil(h*sc)+'px');
+  document.body.classList.add('cx-print');
+  const done=()=>{ document.body.classList.remove('cx-print'); st.textContent=''; window.removeEventListener('afterprint',done); c.scrollLeft=keep.l; c.scrollTop=keep.t; };
+  window.addEventListener('afterprint',done);
+  setTimeout(()=>window.print(),60);
+  if(sc<0.25) toast('Diagram je velký – na stránce bude hodně zmenšený. Zvažte formát A3 nebo sbalení části větví.');
+}
 $('#zoom').oninput=()=>{ state.zoom=+$('#zoom').value; $('#zoomVal').textContent=state.zoom+' %'; const oc=$('#chart .oc'); if(oc) oc.style.transform='scale('+state.zoom/100+')'; };
 
 function boxEl(u){
@@ -1122,7 +1151,7 @@ const HELP=[
   ['❓','Nápověda','Otevře se tlačítkem <b>? Nápověda</b> nebo klávesou <kbd>?</kbd>, zavře <kbd>Esc</kbd>. Políčko nahoře filtruje témata.']]},
  {g:'Pohledy',items:[
   ['🌳','Strom','Základní pohled: sekce → odbory → oddělení → útvary s jednotlivými místy a lidmi. Skupiny lze sbalovat a rozbalovat.'],
-  ['🗺️','Diagram','Grafický organigram vybraného útvaru. Kořen vyberete v rozbalovací nabídce, velikost posuvníkem <b>Zvětšení</b>.'],
+  ['🗺️','Diagram','Grafický organigram vybraného útvaru. Kořen vyberete v rozbalovací nabídce, velikost posuvníkem <b>Zvětšení</b>. Tlačítko <b>⎙ Export na 1 stranu</b> zmenší celý zobrazený diagram na jednu stránku na šířku (A4 nebo A3) s nadpisem a datem; v tiskovém okně zvolte „Uložit jako PDF“. Sbalené větve se exportují sbalené.'],
   ['📍','Lokality','Rozdělení lidí podle pracovišť. Osobu přetažením přesunete do jiné lokality.'],
   ['📊','Systemizace','Systemizace služebních a pracovních míst podle formuláře MV. Odpovídá <b>schválené systemizaci od 1. 1. 2027</b> (ISoSS návrh 0000029985 z 30. 11. 2026; 404 míst: 361 služebních, 43 pracovních) – místa mají <b>Ext. ID místa</b>, typ, úvazek, platovou třídu, obor služby, kód činností a stupeň řízení. Obory služby jsou podle NV č. 199/2026 Sb. (např. 166 = Stavební řád, 141 = Územní plánování; název oboru ukáže najetí myší na pole). Místo obsazené nad rámec systemizace je označeno „mimo systemizaci“.'],
   ['🔑','Změnit heslo','Tlačítkem <b>Změnit heslo</b> vedle „Odhlásit“ si nastavíte vlastní heslo (např. místo počátečního hesla od správce); pak se přihlásíte e-mailem a heslem.'],
