@@ -1,4 +1,4 @@
-const APP_VERSION='2026-12-08.6';
+const APP_VERSION='2026-12-09.1';
 
 const STRUCTURE = window.STRUCTURE;
 const SOURCES = ['DESÚ','MMR','ÚÚR','MD','MPO','Nové','Jiný'];
@@ -281,7 +281,7 @@ function renderUnit(u){
   u.positions.forEach(p=>{
     const row=document.createElement('div'); row.className='pos'+(p.kind==='head'?' head':''); row.dataset.pid=p.id;
     const lab=document.createElement('div'); lab.className='plabel';
-    lab.innerHTML=`<span class="cat ${p.cat==='nad'?'nad':''}" title="${p.cat==='nad'?'nadpožadavek (nové místo)':'delimitace'}"></span><span class="t" title="Dvojklik: přejmenovat">${esc(p.label)}</span>${(()=>{const c=sysOf(u,p).cls;return c?`<span class="clsb" title="platová třída místa">${c}</span>`:'';})()}`;
+    lab.innerHTML=`<span class="cat ${p.cat==='nad'?'nad':''}" title="${p.cat==='nad'?'nadpožadavek (nové místo)':'delimitace'}"></span><span class="t" title="Dvojklik: přejmenovat">${esc(p.label)}</span>${(()=>{const c=sysOf(u,p).cls;return c?`<span class="clsb" title="platová třída místa">${c}</span>`:'';})()}${p.sysUnit?`<span class="sysmv" title="Místo je ve schválené systemizaci vedeno v útvaru „${esc(p.sysUnit)}“. Osoba ale podle eSpisu fakticky pracuje zde – místo je potřeba převést změnou systemizace.">⇄ syst.</span>`:''}`;
     lab.querySelector('.t').ondblclick=()=>{const n=prompt('Označení místa:',p.label);if(n!==null&&n.trim()){p.label=n.trim();save();render();}};
     const slot=document.createElement('div'); const cap=posCap(u,p), free=posFree(u,p); slot.className='slot'+(p.persons.length?' filled':'')+(free<-0.005?' overb':'');
     posPersons(p).forEach(id=>{ const ch=personChip(state.people[id]); if(p.kind==='head') ch.classList.add('lead'); slot.appendChild(ch); });
@@ -1035,7 +1035,7 @@ $('#btnSys').onclick=()=>{
   ws['!cols']=[4.3,5.7,5.7,5.7,5.7,5.5,46,5.2,4.7,6.2,8,7.7,12.7,6.5,5.8,6,6.5,3.8,6,5.8,10].map(w=>({wch:w}));
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Systemizace');
   // second sheet: same data with unit names, for work
-  const flat=sysRows().map(r=>{const hs=posPersons(r.p).map(id=>state.people[id]); const h=hs.length?{name:hs.map(x=>x.name).join('; '),src:[...new Set(hs.map(x=>x.src))].join('; '),cls:hs.map(x=>x.cls||'').join('; '),fte:Math.round(hs.reduce((a,x)=>a+personFte(x),0)*100)/100,id:hs[0].id,loc:hs[0].loc}:null; return {'Pořad. č.':r.n,'Ext. ID OJ':r.u.extId||'','Kód eSpis':r.u.espis||'','Ext. ID místa':r.p.extId||(r.p.mimoSys?'mimo systemizaci':''),'Sekce':unitPath(r.u)[1]||'','Útvar':r.u.name,'Stupeň řízení':stupen(r.u,r.p)||'','Typ':SYS_TYP[r.sys.typ],'Funkční označení':r.sys.ozn,'Úvazek':+r.sys.fte,'Obor služby':r.sys.obor,'Kód činností':r.sys.kod,'Odb. požadavky':r.sys.odb,'Platová třída':r.sys.cls,'Občanství ČR':r.sys.obc?'ano':'','Zákaz konkurence':r.sys.zk?'ano':'','Datum zániku':r.sys.zanik,'Kategorie':r.p.cat==='nad'?'nadpožadavek':'delimitace','Lokalita':(()=>{const l=h?personLoc(h).id:unitLoc(r.u);return l?LOC[l].name:'';})(),'Obsazeno':h?h.name:'','Zdrojový úřad':h?h.src:'','Třída zaměstnance':h?h.cls:''};});
+  const flat=sysRows().map(r=>{const hs=posPersons(r.p).map(id=>state.people[id]); const h=hs.length?{name:hs.map(x=>x.name).join('; '),src:[...new Set(hs.map(x=>x.src))].join('; '),cls:hs.map(x=>x.cls||'').join('; '),fte:Math.round(hs.reduce((a,x)=>a+personFte(x),0)*100)/100,id:hs[0].id,loc:hs[0].loc}:null; return {'Pořad. č.':r.n,'Ext. ID OJ':r.u.extId||'','Kód eSpis':r.u.espis||'','Ext. ID místa':r.p.extId||(r.p.mimoSys?'mimo systemizaci':''),'Útvar dle systemizace':r.p.sysUnit||'','Sekce':unitPath(r.u)[1]||'','Útvar':r.u.name,'Stupeň řízení':stupen(r.u,r.p)||'','Typ':SYS_TYP[r.sys.typ],'Funkční označení':r.sys.ozn,'Úvazek':+r.sys.fte,'Obor služby':r.sys.obor,'Kód činností':r.sys.kod,'Odb. požadavky':r.sys.odb,'Platová třída':r.sys.cls,'Občanství ČR':r.sys.obc?'ano':'','Zákaz konkurence':r.sys.zk?'ano':'','Datum zániku':r.sys.zanik,'Kategorie':r.p.cat==='nad'?'nadpožadavek':'delimitace','Lokalita':(()=>{const l=h?personLoc(h).id:unitLoc(r.u);return l?LOC[l].name:'';})(),'Obsazeno':h?h.name:'','Zdrojový úřad':h?h.src:'','Třída zaměstnance':h?h.cls:''};});
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat),'Podle útvarů');
   XLSX.writeFile(wb,`URU_systemizace_${stamp()}.xlsx`);
 };
@@ -1175,6 +1175,7 @@ const HELP=[
   ['🔒','Omezený přístup','Uživatel s rolí <b>kraj</b> (v tabulce organigram_roles s vyplněným rozsahem <code>scope</code>) vidí jen svůj sdílený krajský organigram (např. Kraj Vysočina 2) – do ÚRÚ ČR a TOM se nedostane, aplikace ho přesměruje. Omezení hlídá i databáze (RLS).'],
   ['🔢','Ext. ID OJ','Útvary mají číslo <b>Ext. ID OJ</b> z ISoSS – zobrazuje se ve stromu u názvu, v Systemizaci a v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>Ext. ID</b>.'],
   ['🗂️','Kód útvaru v eSpisu','Před názvem útvaru (ve stromu i v diagramu) je šedé číslo – <b>kód organizační jednotky v eSpisu</b> (např. 111 = Samostatné oddělení staveb pozemních komunikací I), převzatý z exportu OrgAdmin eSpisu. Je také v Systemizaci a ve sloupci „Kód eSpis“ v exportech. V režimu <b>Upravit strukturu</b> ho změníte tlačítkem <b>eSpis</b>. Útvary, které v eSpisu zatím nejsou (vodní díla 140, kancelář předsedy 010, interní audit 011, kybernetická bezpečnost 012), mají kód navržený podle stejné logiky – v eSpisu je potřeba je založit s týmž kódem.'],
+  ['⇄','Místo převedené z jiného útvaru','Značka <b>⇄ syst.</b> u místa znamená, že osoba je v organigramu posazena podle své skutečné činnosti (útvar v eSpisu), ale její systemizační místo je ve schválené systemizaci vedeno v jiném útvaru. Místo bylo v organigramu přesunuto spolu s osobou; název původního útvaru ukáže najetí myší. Taková místa je potřeba převést změnou systemizace. V exportu Systemizace je to sloupec „Útvar dle systemizace“.'],
   ['💻','IT','Přehled a úpravy IT vybavení osob (dostupné správci a roli IT).'],
   ['🏛️','ÚRÚ ČR / Krajské ÚRÚ','Přepínač organizace nahoře. Role personální pracuje jen s ÚRÚ ČR.']]},
  {g:'Lidé a místa',items:[
